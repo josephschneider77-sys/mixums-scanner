@@ -6,7 +6,7 @@ Mixums Scanner uses the original Creature Lab catalog of ten interchangeable hea
 
 Open the site over HTTPS or run a local server on localhost. Allow access when the browser prompts. Show the full front of one Mixum against a plain background. When a scan has several likely results, turn the toy slightly or choose from the displayed matches.
 
-Photos and live video are processed locally. The site uses visual references rendered from the original Mixums meshes. It has been tested on alternate renders. Real-world accuracy depends on lighting, angle, background, and filament colors.
+Photos and live video are processed locally. The site uses 626 views of each character rendered from the original Mixums meshes. References circle the toy at 13 elevations and include direct overhead and underside views. A view that was hard to match can be labeled and saved in the current browser. Only its visual descriptor is stored. Real-world accuracy depends on lighting, angle, background, and filament colors.
 
 ## Hosting
 

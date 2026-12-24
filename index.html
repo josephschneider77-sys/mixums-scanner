@@ -57,12 +57,19 @@ nav a[aria-current="page"]::after { content: ""; position: absolute; bottom: 0; 
 .finder video { object-fit: cover; background: #201821; }
 .finder > img { object-fit: contain; padding: 13px; background: #2d2236; }
 .toy-image { display: block; width: 100%; aspect-ratio: 1; background: var(--toy-atlas) no-repeat; background-size: 1000% 1000%; }
-.finder-toy { width: min(47%, 260px); filter: drop-shadow(0 12px 16px #141021a0); }
-.reticle { --corner: #e5c8f6; position: absolute; z-index: 3; width: min(58%, 265px); aspect-ratio: 1; left: 50%; top: 50%; transform: translate(-50%,-50%); pointer-events: none; }
-.reticle i { position: absolute; width: 22px; height: 22px; border: 2px solid var(--corner); border-radius: 8px 0 0 0; border-right: 0; border-bottom: 0; }
-.reticle i:nth-child(2) { right: 0; transform: rotate(90deg); }
-.reticle i:nth-child(3) { right: 0; bottom: 0; transform: rotate(180deg); }
-.reticle i:nth-child(4) { bottom: 0; transform: rotate(270deg); }
+.finder-toy { width: auto; height: 79%; filter: drop-shadow(0 12px 16px #141021a0); opacity: .76; }
+.reticle { --guide: #fff0fa; position: absolute; z-index: 3; height: 88%; aspect-ratio: 176/202; left: 50%; top: 48%; transform: translate(-50%,-50%); pointer-events: none; }
+.mixum-outline { display: block; width: 100%; height: 100%; overflow: visible; }
+.mixum-outline use { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.mixum-outline .outline-halo { stroke: #211824c9; stroke-width: 7; }
+.mixum-outline .outline-line { stroke: var(--guide); stroke-width: 3.1; stroke-dasharray: 7 5; }
+.mixum-outline .neck-line { stroke: var(--guide); stroke-width: 2; stroke-dasharray: 2 5; opacity: .77; }
+.mixum-outline .neck-halo { stroke-width: 5; opacity: .65; }
+.finder.aligned .reticle { --guide: #b9ffd4; }
+.finder.aligned .outline-line { stroke-dasharray: none; }
+.alignment-label { position: absolute; left: 50%; bottom: 11px; transform: translateX(-50%); z-index: 4; white-space: nowrap; border-radius: 100px; background: #211824e8; color: #fff6fc; padding: 6px 10px; font-size: .74rem; font-weight: 740; }
+.finder.aligned .alignment-label { color: #c3ffda; }
+.finder.showing-photo .reticle { display: none; }
 .view-label { position: absolute; left: 12px; top: 12px; z-index: 4; display: flex; gap: 7px; align-items: center; border-radius: 100px; background: #211824db; color: #f9f2fc; padding: 6px 9px; font-size: .72rem; font-weight: 700; }
 .view-label span { width: 6px; height: 6px; background: #baa4c5; border-radius: 50%; }
 .finder.live .view-label span { background: #a9e4b9; }
@@ -139,7 +146,6 @@ dialog::backdrop { background: #281f3685; }
   .intro h1 { font-size: clamp(36px, 10.5vw, 50px); }
   .camera-card { padding: 7px; }
   .camera-controls { padding-inline: 3px; }
-  .reticle { width: 66%; }
   .catalog { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .catalog-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .search-label { grid-column: 1 / -1; }
@@ -175,8 +181,20 @@ dialog::backdrop { background: #281f3685; }
             <div id="camera-placeholder" class="camera-placeholder">
               <div id="finder-toy" class="toy-image finder-toy" aria-hidden="true"></div>
             </div>
-            <div class="reticle" id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="reticle" id="reticle" data-guide-box="22 19 132 164" aria-hidden="true">
+              <svg viewBox="0 0 176 202" class="mixum-outline" focusable="false">
+                <defs>
+                  <path id="mixum-shape" d="M88 19 C56 19 29 35 24 60 C18 86 32 103 54 112 C44 117 37 128 34 140 C31 149 22 156 22 166 C22 176 32 183 44 183 L132 183 C144 183 154 176 154 166 C154 156 145 149 142 140 C139 128 132 117 122 112 C144 103 158 86 152 60 C147 35 120 19 88 19 Z"/>
+                  <path id="mixum-neck" d="M66 112 C80 117 96 117 110 112"/>
+                </defs>
+                <use href="#mixum-shape" class="outline-halo"/>
+                <use href="#mixum-shape" class="outline-line"/>
+                <use href="#mixum-neck" class="outline-halo neck-halo"/>
+                <use href="#mixum-neck" class="neck-line"/>
+              </svg>
+            </div>
             <span class="view-label" id="view-label"><span></span>Camera off</span>
+            <span class="alignment-label" id="alignment-label" aria-hidden="true" hidden>Line up the head and body</span>
           </div>
           <div class="camera-controls">
             <div class="button-row">
@@ -185,7 +203,7 @@ dialog::backdrop { background: #281f3685; }
               <button class="button secondary" id="stop-button" type="button" hidden>Stop</button>
               <input id="photo-input" type="file" accept="image/*" hidden>
             </div>
-            <p class="helper" id="scan-status" role="status" aria-live="polite">Show the head and body against a plain background.</p>
+            <p class="helper" id="scan-status" role="status" aria-live="polite">Line up the toy with the outline. Ears and tentacles can extend past it.</p>
           </div>
         </section>
         <section class="result-card" aria-label="Character result">
@@ -328,7 +346,7 @@ dialog::backdrop { background: #281f3685; }
     return filled;
   }
 
-  function foreground(data, width, height) {
+  function foreground(data, width, height, framing = false) {
     const mask = maskFromBackground(data, width, height);
     if (!mask) return null;
     const n = width * height;
@@ -358,7 +376,7 @@ dialog::backdrop { background: #281f3685; }
         if (y) visit(p - width);
         if (y + 1 < height) visit(p + width);
       }
-      if (end < n * 0.034 || end > n * 0.86) continue;
+      if (end < n * (framing ? .012 : .034) || end > n * 0.86) continue;
       const dx = sx / end / width - .5, dy = sy / end / height - .5;
       const score = end / (1 + 9 * (dx * dx + dy * dy));
       if (score <= bestScore) continue;
@@ -368,7 +386,8 @@ dialog::backdrop { background: #281f3685; }
     if (!best) return null;
     const { left, right, top, bottom, pixels } = best;
     if (left < 1 || right > width - 2 || top < 1 || bottom > height - 2) return { clipped: true };
-    if (right - left < width * .13 || bottom - top < height * .13) return null;
+    const minimumSpan = framing ? .065 : .13;
+    if (right - left < width * minimumSpan || bottom - top < height * minimumSpan) return null;
     const isolated = new Uint8Array(n);
     for (const i of pixels) isolated[i] = 1;
     // Keep small enclosed regions, including light face or belly patches near the background color.
@@ -456,6 +475,23 @@ dialog::backdrop { background: #281f3685; }
       answer[OUTLINE + DETAIL + i] = Math.round(255 * colors[i] / Math.max(1, measures[(i / HUES) | 0]));
     }
     return answer;
+  }
+
+  function alignment(region, width, height, source, target) {
+    if (!region) return "search";
+    if (region.clipped) return "back";
+    const left = source.x + region.left / width * source.width;
+    const right = source.x + (region.right + 1) / width * source.width;
+    const top = source.y + region.top / height * source.height;
+    const bottom = source.y + (region.bottom + 1) / height * source.height;
+    const spanX = (right - left) / target.width;
+    const spanY = (bottom - top) / target.height;
+    const dx = ((left + right) / 2 - target.x) / target.width;
+    const dy = ((top + bottom) / 2 - target.y) / target.height;
+    if (spanY > 1.24 || spanX > 1.40) return "back";
+    if (Math.abs(dx) > .22 || Math.abs(dy) > .20) return "center";
+    if (spanY < .60 && spanX < .68) return "closer";
+    return "aligned";
   }
 
   function pack(vector) {
@@ -552,7 +588,7 @@ dialog::backdrop { background: #281f3685; }
     return { state, matches: scores.slice(0, 3).filter(row => row.score >= .60) };
   }
 
-  return { LENGTH, STRIDE, foreground, describe, pack, indexReferences, classify };
+  return { LENGTH, STRIDE, foreground, describe, alignment, pack, indexReferences, classify };
 })();
 </script>
   <script>(() => {
@@ -565,6 +601,13 @@ dialog::backdrop { background: #281f3685; }
   const scanImage = $("scan-image");
   const photoInput = $("photo-input");
   const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const positions = {
+    search: "Line up the head and body",
+    center: "Move the toy to the center",
+    closer: "Move the toy closer",
+    back: "Move the toy back",
+    aligned: "Aligned",
+  };
   let stream = null;
   let timer = 0;
   let generation = 0;
@@ -706,6 +749,13 @@ dialog::backdrop { background: #281f3685; }
     $("view-label").replaceChildren(create("span"), document.createTextNode(text));
   }
 
+  function updateGuide(position) {
+    finder.classList.toggle("aligned", position === "aligned");
+    const label = $("alignment-label");
+    label.hidden = !position;
+    if (position && label.textContent !== positions[position]) label.textContent = positions[position];
+  }
+
   function loadReferences() {
     if (!loadingReferences) {
       loadingReferences = (async () => {
@@ -735,12 +785,12 @@ dialog::backdrop { background: #281f3685; }
     return context.getImageData(0, 0, width, height);
   }
 
-  function analyze(drawable, sources, library) {
+  function analyze(drawable, sources, library, target = null) {
     let reason = "foreground";
     let best = null;
     for (const source of sources) {
       const { data, width, height } = imagePixels(drawable, source);
-      const region = MixumVision.foreground(data, width, height);
+      const region = MixumVision.foreground(data, width, height, Boolean(target));
       if (!region || region.clipped) {
         if (region?.clipped) reason = "clipped";
         continue;
@@ -749,17 +799,18 @@ dialog::backdrop { background: #281f3685; }
       const match = MixumVision.classify(descriptor, library, personal);
       match.descriptor = descriptor;
       match.source = source;
+      if (target) match.position = MixumVision.alignment(region, width, height, source, target);
       if (match.state === "match") return match;
       if (!best || (match.matches[0]?.score ?? 0) > (best.matches[0]?.score ?? 0)) {
         best = { ...match, data, width, height, region };
       }
     }
-    if (!best) return { state: "empty", reason, matches: [] };
-    const { data, width, height, region, source } = best;
+    if (!best) return { state: "empty", reason, matches: [], position: reason === "clipped" ? "back" : "search" };
+    const { data, width, height, region, source, position } = best;
     for (const angle of [-.20, .20]) {
       const descriptor = MixumVision.describe(data, width, height, angle, region);
       const trial = MixumVision.classify(descriptor, library, personal);
-      if ((trial.matches[0]?.score ?? 0) > (best.matches[0]?.score ?? 0)) best = { ...trial, descriptor, source };
+      if ((trial.matches[0]?.score ?? 0) > (best.matches[0]?.score ?? 0)) best = { ...trial, descriptor, source, position };
     }
     return best;
   }
@@ -781,22 +832,36 @@ dialog::backdrop { background: #281f3685; }
     $("camera-button").disabled = false;
     $("camera-button-text").textContent = "Start camera";
     finder.classList.remove("live");
+    updateGuide(null);
     labelView(viewStatus);
   }
 
-  function cameraRegions() {
+  function cameraFraming() {
     const view = feed.getBoundingClientRect();
-    const guide = $("reticle").getBoundingClientRect();
+    const reticle = $("reticle");
+    const guide = reticle.getBoundingClientRect();
+    const { baseVal } = reticle.querySelector("svg").viewBox;
+    const [left, top, width, height] = reticle.dataset.guideBox.split(" ").map(Number);
     const scale = Math.max(view.width / feed.videoWidth, view.height / feed.videoHeight);
-    const visibleWidth = feed.videoWidth * scale, visibleHeight = feed.videoHeight * scale;
+    const padX = (feed.videoWidth * scale - view.width) / 2;
+    const padY = (feed.videoHeight * scale - view.height) / 2;
     const fit = (width, height) => ({
-      x: Math.max(0, (visibleWidth - width) / scale / 2),
-      y: Math.max(0, (visibleHeight - height) / scale / 2),
+      x: Math.max(0, ((view.width - width) / 2 + padX) / scale),
+      y: Math.max(0, ((view.height - height) / 2 + padY) / scale),
       width: width / scale,
       height: height / scale,
     });
-    const oval = Math.min(guide.width * 1.28, view.height * .97, view.width * .97);
-    return [fit(oval, oval), fit(view.width, view.height)];
+    const target = {
+      x: (guide.left - view.left + padX + guide.width * (left + width / 2) / baseVal.width) / scale,
+      y: (guide.top - view.top + padY + guide.height * (top + height / 2) / baseVal.height) / scale,
+      width: guide.width * width / baseVal.width / scale,
+      height: guide.height * height / baseVal.height / scale,
+    };
+    // The dashed outline is a guide. Leave margin around it for varied heads and tails.
+    const near = fit(Math.min(guide.width * 1.43, view.width), Math.min(guide.height * 1.10, view.height));
+    const wide = fit(view.width, view.height);
+    const regions = near.width === wide.width && near.height === wide.height ? [wide] : [near, wide];
+    return { regions, target };
   }
 
   async function scanFrame(manual = false) {
@@ -806,7 +871,8 @@ dialog::backdrop { background: #281f3685; }
     try {
       const library = await loadReferences();
       if (request !== generation || !stream) return;
-      finishCameraFrame(analyze(feed, cameraRegions(), library), manual, request);
+      const { regions, target } = cameraFraming();
+      finishCameraFrame(analyze(feed, regions, library, target), manual, request);
     } catch {
       if (request === generation) {
         stopCamera();
@@ -818,6 +884,7 @@ dialog::backdrop { background: #281f3685; }
   }
 
   function finishCameraFrame(found, manual, request) {
+    updateGuide(found.position ?? "search");
     const id = found.matches[0]?.id ?? -1;
     if (found.state === "match") {
       streak = { id, count: id === streak.id ? streak.count + 1 : 1 };
@@ -837,10 +904,12 @@ dialog::backdrop { background: #281f3685; }
       }
     } else {
       streak = { id: -1, count: 0 };
-      const key = found.state + ":" + (found.reason ?? "") + ":" + found.matches.map(row => row.id).join(",");
+      const key = found.state + ":" + (found.reason ?? "") + ":" + (found.position ?? "") + ":" + found.matches.map(row => row.id).join(",");
       if (manual || key !== lastResult) present(found);
       lastResult = key;
-      status(guidance(found));
+      status(found.position && found.position !== "aligned" && found.position !== "search"
+        ? positions[found.position] + "."
+        : guidance(found));
     }
   }
 
@@ -849,6 +918,7 @@ dialog::backdrop { background: #281f3685; }
     scanImage.removeAttribute("src");
     scanImage.hidden = true;
     scanImage.dataset.revoke = "";
+    finder.classList.remove("showing-photo");
   }
 
   function displayImage(src, revoke = false) {
@@ -857,6 +927,7 @@ dialog::backdrop { background: #281f3685; }
     scanImage.dataset.revoke = String(revoke);
     scanImage.hidden = false;
     $("camera-placeholder").hidden = true;
+    finder.classList.add("showing-photo");
   }
 
   async function startCamera() {
@@ -896,6 +967,7 @@ dialog::backdrop { background: #281f3685; }
       if (request !== generation) return;
       finder.classList.add("live");
       labelView("Camera on");
+      updateGuide("search");
       $("camera-button").disabled = false;
       $("camera-button-text").textContent = "Scan now";
       $("stop-button").hidden = false;

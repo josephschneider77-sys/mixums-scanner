@@ -102,7 +102,7 @@ nav a[aria-current="page"]::after { content: ""; position: absolute; bottom: 0; 
 .privacy { color: var(--muted); padding: 0 0 21px; margin: 15px 0 0; font-size: .78rem; display: flex; align-items: center; gap: 7px; }
 .lock { width: 11px; height: 8px; border: 1.3px solid currentColor; display: inline-block; border-radius: 2px; position: relative; }
 .lock::before { content: ""; position: absolute; left: 2px; right: 2px; top: -5px; height: 5px; border: 1.3px solid currentColor; border-bottom: 0; border-radius: 4px 4px 0 0; }
-.profile-head { display: grid; grid-template-columns: 1fr 92px; align-items: center; gap: 9px; }
+.profile-head { display: grid; grid-template-columns: minmax(0, 1fr) min(32%, 92px); align-items: center; gap: 9px; overflow-wrap: anywhere; }
 .profile-head .toy-image { background-color: #f3e8f7; border-radius: 14px; }
 .profile .type { font-size: .73rem; font-weight: 770; color: var(--plum); margin: 0 0 5px; }
 .profile .parts { font-size: .8rem; }
@@ -110,9 +110,30 @@ nav a[aria-current="page"]::after { content: ""; position: absolute; bottom: 0; 
 .facts div { display: grid; grid-template-columns: 60px 1fr; gap: 7px; border-top: 1px solid var(--line); padding-top: 5px; font-size: .83rem; }
 .facts dt { font-weight: 760; color: var(--plum); }
 .facts dd { margin: 0; }
-.suggestions { display: grid; gap: 6px; margin-top: 12px; }
-.suggestions button { background: #f7eff7; border: 1px solid #e8dce9; border-radius: 8px; text-align: left; min-height: 37px; padding: 6px 10px; font-weight: 680; }
-.suggestions button:hover { background: var(--lavender); }
+.suggestions { display: flex; justify-content: center; gap: 8px; margin-top: 12px; container-type: inline-size; }
+.suggestion {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 8.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 3px 10px;
+  border: 1px solid #dac6e5;
+  border-radius: 14px;
+  background: linear-gradient(#fbf6fd, #f1e5f7);
+  color: var(--plum);
+  font-weight: 760;
+  font-size: clamp(.75rem, 4cqi, .875rem);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.suggestion .toy-image { width: min(100%, 102px); }
+.suggestion:hover, .suggestion:focus-visible { border-color: #a67bbb; background: var(--lavender); }
+.suggestion:active { background: #e1cfed; }
 .catalog-controls { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap: 10px; }
 .catalog-controls label { font-size: .85rem; font-weight: 750; }
 .catalog-controls input, .catalog-controls select { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-height: 45px; width: 100%; padding: 0 9px; margin-top: 5px; }
@@ -779,13 +800,30 @@ dialog::backdrop { background: #281f3685; }
     return setArt(image, id);
   }
 
+  function characterName(tag, name) {
+    const label = create(tag, name);
+    // Give long blends a natural break between the two animals on small screens.
+    const suffix = name.match(/(?:squirrel|monkey|h?amster|topus|chick)$/);
+    if (name.length > 9 && suffix) {
+      label.replaceChildren(name.slice(0, suffix.index), create("wbr"), suffix[0]);
+    }
+    return label;
+  }
+
+  function toyButton(id, className) {
+    const button = create("button", "", className);
+    button.type = "button";
+    button.append(toyImage(id), characterName("span", characters[id].name));
+    return button;
+  }
+
   function profile(id, titleId) {
     const card = characters[id];
     const section = create("div", "", "profile");
     const header = create("div", "", "profile-head");
     const name = create("div");
     const kind = card.head === card.body ? "Original Mixum" : "Mixed character";
-    const title = create("h2", card.name);
+    const title = characterName("h2", card.name);
     if (titleId) title.id = titleId;
     name.append(create("p", kind, "type"), title, create("p", `Head: ${card.head} · Body: ${card.body}`, "parts"));
     header.append(name, toyImage(id));
@@ -815,16 +853,16 @@ dialog::backdrop { background: #281f3685; }
       return;
     }
     if (result.state === "possible") {
-      region.append(create("h2", "Possible matches"), create("p", "Try another angle or choose the character you see."));
+      region.append(create("h2", "Possible matches"), create("p", "Tap your Mixum or try another angle."));
       const list = create("div", "", "suggestions");
       for (const { id } of result.matches) {
-        const row = create("button", characters[id].name);
-        row.type = "button";
-        row.addEventListener("click", () => {
-          stopCamera("Character selected");
+        const choice = toyButton(id, "suggestion");
+        choice.addEventListener("click", () => {
+          if (stream) stopCamera("Character selected");
           region.replaceChildren(profile(id));
+          status(`${characters[id].name} selected.`);
         });
-        list.append(row);
+        list.append(choice);
       }
       region.append(list);
     } else {
@@ -1233,10 +1271,8 @@ dialog::backdrop { background: #281f3685; }
 
   function initExamples() {
     for (const [id, src] of Object.entries(samples)) {
-      const button = create("button", "", "example");
-      button.type = "button";
+      const button = toyButton(id, "example");
       button.setAttribute("aria-label", `Scan ${characters[id].name} example`);
-      button.append(toyImage(id), create("span", characters[id].name));
       button.addEventListener("click", () => scanPhoto(src, false));
       $("examples").append(button);
     }
@@ -1258,9 +1294,7 @@ dialog::backdrop { background: #281f3685; }
     const found = characters.filter(card => (!head || card.head === head) && (!body || card.body === body) &&
       (!search || `${card.name} ${card.head} ${card.body}`.toLowerCase().includes(search)));
     const cells = found.map(card => {
-      const button = create("button", "", "character-card");
-      button.type = "button";
-      button.append(toyImage(card.id), create("span", card.name));
+      const button = toyButton(card.id, "character-card");
       button.addEventListener("click", () => dialog(card.id));
       return button;
     });
